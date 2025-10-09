@@ -1,4 +1,5 @@
 use nih_plug::debug::*;
+use std::array;
 use std::collections::VecDeque;
 use std::f32::consts;
 use std::ops::{Add, Mul, Sub};
@@ -103,6 +104,54 @@ impl<T: SimdType> FeedbackBuffDelay<T> {
     }
 }
 
+// a delay that does not have a fixed time or feedback
+#[derive(Debug)]
+pub struct VariableDelay<T> {
+    max_time: usize,
+    time: usize,
+    tap_in_pos: usize,
+    tap_out_pos: usize,
+    feedback: f32,
+    buffer: Vec<T>
+}
+impl<T:SimdType> Default for VariableDelay<T> {
+    fn default() -> Self {
+        Self {
+            max_time: 0,
+            time: 0,
+            tap_in_pos: 0,
+            tap_out_pos: 0,
+            feedback: 0.0,
+            buffer: Vec::default()
+        }
+    }
+}
+impl<T: SimdType> VariableDelay<T> {
+    // no idea why sample rate is a float; it's stored that way in the high level buffer context stuff. max time is in milliseconds. 
+    pub fn initialize(&mut self, sample_rate: f32, max_time: usize ) {
+        self.max_time = (((max_time as f32 / 1000.0) * sample_rate).floor()) as usize;
+        self.buffer = Vec::with_capacity(self.max_time + 1);
+    }
+
+    pub fn reset(&mut self) {
+        self.buffer.clear();
+        self.buffer.extend((0..self.max_time + 1).map(|_| T::from_f32(0.0)));
+    }
+    // TODO: MAKE SURE THIS WORKS. IDK IF THIS IS CORRECT!!!
+    pub fn process (&mut self, sample: T, time: T, feednack: T) -> T {
+        
+
+        // in / out
+        let result = self.buffer[self.tap_out_pos];
+        self.buffer[self.tap_in_pos] = sample + (result * feednack);
+
+        // circulate buffer
+        self.tap_in_pos = (self.tap_in_pos + 1) % self.max_time;
+        self.tap_out_pos = (self.tap_in_pos + self.time) % self.max_time;
+
+        result
+    }
+}
 
 
 // Simd impl stuff

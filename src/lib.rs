@@ -121,6 +121,8 @@ impl Plugin for SimpleDelay {
         _context: &mut impl InitContext<Self>,
     ) -> bool {
 
+        let sample_rate = _buffer_config.sample_rate;
+
         let num_output_channels = _audio_io_layout
                 .main_output_channels
                 .expect("plugin does not have a main output")
@@ -128,7 +130,7 @@ impl Plugin for SimpleDelay {
 
         self.delay.resize(num_output_channels, filter::FeedbackBuffDelay::default());
         for channel in self.delay.iter_mut() {
-            channel.initialize(10000, 0.9);
+            channel.initialize(1, 0.0);
         }
         // Resize buffers and perform other potentially expensive initialization operations here.
         // The `reset()` function is always called right after this function. You can remove this
@@ -146,12 +148,7 @@ impl Plugin for SimpleDelay {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>,) -> ProcessStatus {
         
         for mut channel_samples in buffer.iter_samples() {
             for (sample, delay) in channel_samples.into_iter().zip(&mut self.delay) {
