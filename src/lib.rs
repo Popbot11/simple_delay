@@ -15,7 +15,7 @@ const MAX_BLOCK_SIZE: usize = 64;
 
 struct SimpleDelay {
     params: Arc<SimpleDelayParams>,
-    delay: Vec<filter::FeedbackBuffDelay<f32>>
+    delay: Vec<filter::VariableDelay<f32>>
 }
 
 #[derive(Params)]
@@ -24,8 +24,11 @@ struct SimpleDelayParams {
     /// these IDs remain constant, you can rename and reorder these fields as you wish. The
     /// parameters are exposed to the host in the same order they were defined. In this case, this
     /// gain parameter is stored as linear gain while the values are displayed in decibels.
-    #[id = "gain"]
-    pub gain: FloatParam,
+    #[id = "delay"]
+    pub delay: FloatParam,
+
+    #[id = "feedback"]
+    pub feedback: FloatParam,
 }
 
 impl Default for SimpleDelay {
@@ -41,29 +44,23 @@ impl Default for SimpleDelay {
 impl Default for SimpleDelayParams {
     fn default() -> Self {
         Self {
-            // This gain is stored as linear gain. NIH-plug comes with useful conversion functions
-            // to treat these kinds of parameters as if we were dealing with decibels. Storing this
-            // as decibels is easier to work with, but requires a conversion for every sample.
-            gain: FloatParam::new(
-                "Gain",
+
+            delay: FloatParam::new(
+                "Delay",
                 util::db_to_gain(0.0),
-                FloatRange::Skewed {
-                    min: util::db_to_gain(-30.0),
-                    max: util::db_to_gain(30.0),
-                    // This makes the range appear as if it was linear when displaying the values as
-                    // decibels
-                    factor: FloatRange::gain_skew_factor(-30.0, 30.0),
+                FloatRange::Linear {
+                    min: 0.0,
+                    max: 1000.0,
                 },
             )
-            // Because the gain parameter is stored as linear gain instead of storing the value as
-            // decibels, we need logarithmic smoothing
-            .with_smoother(SmoothingStyle::Logarithmic(50.0))
-            .with_unit(" dB")
-            // There are many predefined formatters we can use here. If the gain was stored as
-            // decibels instead of as a linear gain value, we could have also used the
-            // `.with_step_size(0.1)` function to get internal rounding.
-            .with_value_to_string(formatters::v2s_f32_gain_to_db(2))
-            .with_string_to_value(formatters::s2v_f32_gain_to_db()),
+            .with_smoother(SmoothingStyle::Linear(50.0))
+            .with_unit(" ms"),
+
+            feedback: FloatParam::new(
+                "Feedback",
+                0.9,
+                FloatRange::Linear { min: 0.0, max: 0.9999 },
+            )
         }
     }
 }
@@ -121,16 +118,16 @@ impl Plugin for SimpleDelay {
         _context: &mut impl InitContext<Self>,
     ) -> bool {
 
-        let sample_rate = _buffer_config.sample_rate;
+        let sample_rate = _buffer_config.sample_rate as usize;
 
         let num_output_channels = _audio_io_layout
                 .main_output_channels
                 .expect("plugin does not have a main output")
                 .get() as usize;
 
-        self.delay.resize(num_output_channels, filter::FeedbackBuffDelay::default());
+        self.delay.resize(num_output_channels, filter::VariableDelay::default());
         for channel in self.delay.iter_mut() {
-            channel.initialize(1, 0.0);
+            channel.initialize(sample_rate, 1500);
         }
         // Resize buffers and perform other potentially expensive initialization operations here.
         // The `reset()` function is always called right after this function. You can remove this
@@ -153,7 +150,7 @@ impl Plugin for SimpleDelay {
         for mut channel_samples in buffer.iter_samples() {
             for (sample, delay) in channel_samples.into_iter().zip(&mut self.delay) {
                 // *sample = *sample * 0.5;
-                *sample = delay.process(*sample);
+                *sample = delay.process(*sample, self.params.delay.smoothed.next(), self.params.feedback.value());
             }
         }
 

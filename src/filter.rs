@@ -105,8 +105,9 @@ impl<T: SimdType> FeedbackBuffDelay<T> {
 }
 
 // a delay that does not have a fixed time or feedback
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct VariableDelay<T> {
+    sample_rate: usize,
     max_time: usize,
     time: usize,
     tap_in_pos: usize,
@@ -117,6 +118,7 @@ pub struct VariableDelay<T> {
 impl<T:SimdType> Default for VariableDelay<T> {
     fn default() -> Self {
         Self {
+            sample_rate: 0,
             max_time: 0,
             time: 0,
             tap_in_pos: 0,
@@ -128,8 +130,9 @@ impl<T:SimdType> Default for VariableDelay<T> {
 }
 impl<T: SimdType> VariableDelay<T> {
     // no idea why sample rate is a float; it's stored that way in the high level buffer context stuff. max time is in milliseconds. 
-    pub fn initialize(&mut self, sample_rate: f32, max_time: usize ) {
-        self.max_time = (((max_time as f32 / 1000.0) * sample_rate).floor()) as usize;
+    pub fn initialize(&mut self, sample_rate: usize, max_time: usize ) {
+        self.sample_rate = sample_rate;
+        self.max_time = (((max_time  / 1000) * sample_rate)) as usize;
         self.buffer = Vec::with_capacity(self.max_time + 1);
     }
 
@@ -137,19 +140,23 @@ impl<T: SimdType> VariableDelay<T> {
         self.buffer.clear();
         self.buffer.extend((0..self.max_time + 1).map(|_| T::from_f32(0.0)));
     }
-    // TODO: MAKE SURE THIS WORKS. IDK IF THIS IS CORRECT!!!
-    pub fn process (&mut self, sample: T, time: T, feednack: T) -> T {
-        
+    pub fn process (&mut self, sample: T, time_ms: f32, feedback: f32) -> T {
+        // convert milliseconds to samples (floor), sample_rate is usize so cast to f32
+        self.time = (((time_ms / 1000.0) * (self.sample_rate as f32)).floor()) as usize;
 
         // in / out
         let result = self.buffer[self.tap_out_pos];
-        self.buffer[self.tap_in_pos] = sample + (result * feednack);
-
+        self.buffer[self.tap_in_pos] = sample + (result * T::from_f32(feedback));
+        
         // circulate buffer
-        self.tap_in_pos = (self.tap_in_pos + 1) % self.max_time;
-        self.tap_out_pos = (self.tap_in_pos + self.time) % self.max_time;
+        // issue here is that time needs to be rounded up to the nearest integer, but i'm having some issues importing that crate. 
 
-        result
+        self.tap_in_pos = (self.tap_in_pos + 1) % self.max_time;
+        
+        self.tap_out_pos = (self.tap_in_pos - self.time + self.max_time) % self.max_time;
+        self.buffer[(self.tap_out_pos - 1 + self.max_time) % self.max_time] = T::from_f32(0.0);
+
+        result + sample
     }
 }
 
