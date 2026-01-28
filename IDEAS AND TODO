@@ -12,3 +12,11 @@ implement a container module where:
     - this optimizes a few things; mainly conversions from values that come from parameters and aren't expected to be changing all the time.
 
 implement generic multi-container module
+
+
+
+FOR ICED:: MAYBE BETTER IDEA TO TAKE IT FROM GITHUB SRC. IF SO, in cargo.toml replace:
+nih_plug_iced = { path = "nih_plug_iced" }
+with 
+nih_plug_iced = { git = "https://github.com/robbert-vdh/nih-plug.git" }
+or if that doesnt work idk

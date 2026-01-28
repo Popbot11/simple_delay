@@ -2,17 +2,14 @@
 #![feature(type_info)]
 
 use nih_plug::{audio_setup, prelude::*};
-use std::{mem::type_info::{Float, Int}, simd::f32x2, sync::Arc};
+use nih_plug_iced::IcedState;
+use std::sync::Arc;
 
-use crate::modules::filter;
-
-// mod filter_basic;
 mod modules;
 mod buffer;
+mod editor;
 
-// This is a shortened version of the gain example with most comments removed, check out
-// https://github.com/robbert-vdh/nih-plug/blob/master/plugins/examples/gain/src/lib.rs to get
-// started
+use crate::modules::filter;
 
 // const MAX_BLOCK_SIZE: usize = 64;
 // const DELAY_TIME_TEMP: usize = 10000;
@@ -25,11 +22,14 @@ struct SimpleDelay {
 
 #[derive(Params)]
 struct SimpleDelayParams {
+
+    #[persist = "editor-state"]
+    editor_state: Arc<IcedState>,
+
     /// The parameter's ID is used to identify the parameter in the wrappred plugin API. As long as
     /// these IDs remain constant, you can rename and reorder these fields as you wish. The
-    /// parameters are exposed to the host in the same order they were defined. In this case, this
-    /// gain parameter is stored as linear gain while the values are displayed in decibels.
-
+    /// parameters are exposed to the host in the same order they were defined.
+    
     #[id = "feedback"]
     pub feedback: FloatParam,
 
@@ -54,6 +54,10 @@ impl Default for SimpleDelay {
 impl Default for SimpleDelayParams {
     fn default() -> Self {
         Self {
+
+            // errs cause editor doesnt have any code in it yet
+            editor_state: editor::default_state(),
+
 
 
             feedback: FloatParam::new(
@@ -121,6 +125,13 @@ impl Plugin for SimpleDelay {
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
+    }
+
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+        editor::create(
+            self.params.clone(),
+            self.params.editor_state.clone(),
+        )
     }
 
     fn initialize(
