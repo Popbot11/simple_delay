@@ -1,21 +1,26 @@
 #![feature(portable_simd)]
+#![feature(type_info)]
 
 use nih_plug::{audio_setup, prelude::*};
-use std::{simd::f32x2, sync::Arc};
+use std::{mem::type_info::{Float, Int}, simd::f32x2, sync::Arc};
 
-mod filter;
+use crate::modules::filter;
+
+// mod filter_basic;
+mod modules;
+mod buffer;
 
 // This is a shortened version of the gain example with most comments removed, check out
 // https://github.com/robbert-vdh/nih-plug/blob/master/plugins/examples/gain/src/lib.rs to get
 // started
 
-const MAX_BLOCK_SIZE: usize = 64;
+// const MAX_BLOCK_SIZE: usize = 64;
 // const DELAY_TIME_TEMP: usize = 10000;
 
 
 struct SimpleDelay {
     params: Arc<SimpleDelayParams>,
-    delay: Vec<filter::VariableDelay<f32>>
+    dsp_channels: Vec<modules::filter::MultiDelay>
 }
 
 #[derive(Params)]
@@ -24,11 +29,15 @@ struct SimpleDelayParams {
     /// these IDs remain constant, you can rename and reorder these fields as you wish. The
     /// parameters are exposed to the host in the same order they were defined. In this case, this
     /// gain parameter is stored as linear gain while the values are displayed in decibels.
-    #[id = "delay"]
-    pub delay: FloatParam,
 
     #[id = "feedback"]
     pub feedback: FloatParam,
+
+    #[id = "delay max"]
+    pub delay_max: IntParam,
+
+    #[id = "delay min"]
+    pub delay_min: IntParam,
 }
 
 impl Default for SimpleDelay {
@@ -36,7 +45,8 @@ impl Default for SimpleDelay {
         Self {
             params: Arc::new(SimpleDelayParams::default()),
 
-            delay: Vec::new(),
+            // Vector containing an instance of the dsp chain for each channel. in almost all cases this will be 2 (stereo)
+            dsp_channels: Vec::new(),
         }
     }
 }
@@ -45,21 +55,23 @@ impl Default for SimpleDelayParams {
     fn default() -> Self {
         Self {
 
-            delay: FloatParam::new(
-                "Delay",
-                util::db_to_gain(0.0),
-                FloatRange::Linear {
-                    min: 0.0,
-                    max: 1000.0,
-                },
-            )
-            .with_smoother(SmoothingStyle::Linear(50.0))
-            .with_unit(" ms"),
 
             feedback: FloatParam::new(
                 "Feedback",
                 0.9,
                 FloatRange::Linear { min: 0.0, max: 0.9999 },
+            ),
+
+            delay_max: IntParam::new(
+                "delay max",
+                10000,
+                IntRange::Linear { min: 1, max: 44100 } 
+            ),
+
+            delay_min: IntParam::new(
+                "delay min",
+                1,
+                IntRange::Linear { min: 1, max: 44100 }
             )
         }
     }
@@ -125,9 +137,9 @@ impl Plugin for SimpleDelay {
                 .expect("plugin does not have a main output")
                 .get() as usize;
 
-        self.delay.resize(num_output_channels, filter::VariableDelay::default());
-        for channel in self.delay.iter_mut() {
-            channel.initialize(sample_rate, 1500);
+        self.dsp_channels.resize(num_output_channels, filter::MultiDelay::default());
+        for channel in &mut self.dsp_channels {
+            channel.initialize(sample_rate, sample_rate, 10);
         }
         // Resize buffers and perform other potentially expensive initialization operations here.
         // The `reset()` function is always called right after this function. You can remove this
@@ -140,17 +152,23 @@ impl Plugin for SimpleDelay {
         // Reset buffers and envelopes here. This can be called from the audio thread and may not
         // allocate. You can remove this function if you do not need it.
 
-        for channel in &mut self.delay {
+        for channel in &mut self.dsp_channels {
             channel.reset();
         }
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>,) -> ProcessStatus {
         
-        for mut channel_samples in buffer.iter_samples() {
-            for (sample, delay) in channel_samples.into_iter().zip(&mut self.delay) {
+        for channel_samples in buffer.iter_samples() {
+            for (sample, dsp) in channel_samples.into_iter().zip(&mut self.dsp_channels) {
                 // *sample = *sample * 0.5;
-                *sample = delay.process(*sample, self.params.delay.smoothed.next(), self.params.feedback.value());
+                // *sample = delay.process(*sample, self.params.delay.smoothed.next(), self.params.feedback.value());
+                *sample = dsp.process(
+                    *sample, 
+                    self.params.delay_min.smoothed.next() as usize, 
+                    self.params.delay_max.smoothed.next() as usize, 
+                    0.5, 
+                    0.0)
             }
         }
 

@@ -1,0 +1,14 @@
+ok so heres the plan. 
+
+get multi-delay working at all
+
+get some form of a module graph thing where module inputs can either be the results of other modules or single values
+    - if a module outputs two values just specify the return type to be an array of length n, and have a utility module that just chooses one value from an array. dont have to worry abt this yet tho. 
+
+implement a container module where:
+    - if the input has changed from the previous sample, run the current input sample through whatever modules it contains
+    - if the input has not changed from the previous sample, latch onto the most recent output sample and just output that
+
+    - this optimizes a few things; mainly conversions from values that come from parameters and aren't expected to be changing all the time.
+
+implement generic multi-container module
