@@ -20,3 +20,9 @@ nih_plug_iced = { path = "nih_plug_iced" }
 with 
 nih_plug_iced = { git = "https://github.com/robbert-vdh/nih-plug.git" }
 or if that doesnt work idk
+
+
+OK NOTE TO FUTURE SELF ITS 4 AM AND I NEED TO SLEEP
+i am currently trying to get it so that a text element in the UI can be updated based on the plugin's internal dsp state. having issues. 
+the debug_text param in editor.rs should take care of this, but i'm not actually sending the Editor a Message enum containing relevent info so its not working. 
+idk. im tired and thirsty. 

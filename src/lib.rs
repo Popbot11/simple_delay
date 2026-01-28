@@ -1,7 +1,7 @@
 #![feature(portable_simd)]
 #![feature(type_info)]
 
-use nih_plug::{audio_setup, prelude::*};
+use nih_plug::prelude::*;
 use nih_plug_iced::IcedState;
 use std::sync::Arc;
 
@@ -17,7 +17,8 @@ use crate::modules::filter;
 
 struct SimpleDelay {
     params: Arc<SimpleDelayParams>,
-    dsp_channels: Vec<modules::filter::MultiDelay>
+    dsp_channels: Vec<modules::filter::MultiDelay>,
+    debug_text: String
 }
 
 #[derive(Params)]
@@ -47,6 +48,8 @@ impl Default for SimpleDelay {
 
             // Vector containing an instance of the dsp chain for each channel. in almost all cases this will be 2 (stereo)
             dsp_channels: Vec::new(),
+
+            debug_text: "AAHAGHGHH".to_string()
         }
     }
 }
@@ -130,6 +133,7 @@ impl Plugin for SimpleDelay {
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
         editor::create(
             self.params.clone(),
+            self.debug_text.clone(),
             self.params.editor_state.clone(),
         )
     }
@@ -180,6 +184,13 @@ impl Plugin for SimpleDelay {
                     self.params.delay_max.smoothed.next() as usize, 
                     0.5, 
                     0.0)
+            }
+
+
+            if self.params.editor_state.is_open() {
+                // let mut debug_text = String::new();
+                
+                self.debug_text = self.params.delay_max.to_string();
             }
         }
 

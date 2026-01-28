@@ -11,15 +11,18 @@ pub(crate) fn default_state() -> Arc<IcedState> {
 
 pub(crate) fn create(
     params: Arc<SimpleDelayParams>,
+    debug_text: String,
     editor_state: Arc<IcedState>,
 ) -> Option<Box<dyn Editor>> {
-    create_iced_editor::<SimpleDelayEditor>(editor_state, (params))
+    create_iced_editor::<SimpleDelayEditor>(editor_state, (params, debug_text))
 }
 
 
 struct SimpleDelayEditor {
     params: Arc<SimpleDelayParams>,
     context: Arc<dyn GuiContext>,
+
+    debug_text: String,
 
     s_time_min_state: nih_widgets::param_slider::State,
 
@@ -28,20 +31,24 @@ struct SimpleDelayEditor {
 #[derive(Debug, Clone, Copy)]
 enum Message {
     ParamUpdate(nih_widgets::ParamMessage),
+
+    // DebugUpdate(String),
 }
 
 impl IcedEditor for SimpleDelayEditor {
     type Executor = executor::Default;
     type Message = Message;
-    type InitializationFlags = (Arc<SimpleDelayParams>);
+    type InitializationFlags = (Arc<SimpleDelayParams>, String);
 
     fn new(
-        (params): Self::InitializationFlags,
+        (params, debug_text): Self::InitializationFlags,
         context: Arc<dyn GuiContext>
     ) -> (Self, Command<Self::Message>) {
         let editor = SimpleDelayEditor {
             params,
             context, 
+
+            debug_text,
 
             s_time_min_state: Default::default()
         };
@@ -75,6 +82,7 @@ impl IcedEditor for SimpleDelayEditor {
                 nih_widgets::ParamSlider::new(&mut self.s_time_min_state, &self.params.delay_min)
                     .map(Message::ParamUpdate),
             )
+
         .into()
     }
 
