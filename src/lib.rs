@@ -87,7 +87,7 @@ impl Default for SimpleDelayParams {
 }
 
 impl Plugin for SimpleDelay {
-    const NAME: &'static str = "Simple Delay";
+    const NAME: &'static str = "10 Multi Delay";
     const VENDOR: &'static str = "Popbot";
     const URL: &'static str = env!("CARGO_PKG_HOMEPAGE");
     const EMAIL: &'static str = "popbotmusic@gmail.com";
@@ -210,7 +210,7 @@ impl ClapPlugin for SimpleDelay {
 }
 
 impl Vst3Plugin for SimpleDelay {
-    const VST3_CLASS_ID: [u8; 16] = *b"Exactly16Chars!!";
+    const VST3_CLASS_ID: [u8; 16] = *b"PB_10_MultiDelay";
 
     // And also don't forget to change these categories
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
