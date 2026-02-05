@@ -5,6 +5,8 @@ use nih_plug_iced::widgets as nih_widgets;
 use nih_plug_iced::*;
 use crate::SimpleDelayParams;
 
+// use iced::widget::{Column, Text, button, column, rule, slider, text};
+
 pub(crate) fn default_state() -> Arc<IcedState> {
     IcedState::from_size(200, 150)
 }
@@ -22,17 +24,18 @@ struct SimpleDelayEditor {
     params: Arc<SimpleDelayParams>,
     context: Arc<dyn GuiContext>,
 
+    debug_text_state: widget::text_input::State,
     debug_text: String,
 
     s_time_min_state: nih_widgets::param_slider::State,
+} 
 
-}
-
-#[derive(Debug, Clone, Copy)]
+// might need to derive copy as well at some point but for now it's fine
+#[derive(Debug, Clone)]
 enum Message {
     ParamUpdate(nih_widgets::ParamMessage),
 
-    // DebugUpdate(String),
+    DebugUpdate(String),
 }
 
 impl IcedEditor for SimpleDelayEditor {
@@ -46,11 +49,12 @@ impl IcedEditor for SimpleDelayEditor {
     ) -> (Self, Command<Self::Message>) {
         let editor = SimpleDelayEditor {
             params,
-            context, 
+            context,
 
+            debug_text_state: Default::default(),
             debug_text,
 
-            s_time_min_state: Default::default()
+            s_time_min_state: Default::default(),
         };
         (editor, Command::none())
     }
@@ -66,6 +70,7 @@ impl IcedEditor for SimpleDelayEditor {
     ) -> Command<Self::Message> {
         match message {
             Message::ParamUpdate(message) => self.handle_param_message(message),
+            Message::DebugUpdate(message) => self.debug_text = message,
         }
 
         Command::none()
@@ -73,17 +78,20 @@ impl IcedEditor for SimpleDelayEditor {
     
     // WHERE ALL OF THE UI CODE GOES. BIG BOI RIGHT HERE. 
     fn view(&mut self) -> Element<'_, Self::Message> {
+
         Column::new()
             .align_items(Alignment::Center)
             .push(
-                Text::new("SUPER ULTRA TEXT (mega)")
+                Text::new("TEST UI. WONT WORK ON THIS FOR A WHILE")
             )
             .push(
                 nih_widgets::ParamSlider::new(&mut self.s_time_min_state, &self.params.delay_min)
                     .map(Message::ParamUpdate),
             )
-
+           
         .into()
+
+        // Column::new().into()
     }
 
     fn background_color(&self) -> nih_plug_iced::Color {

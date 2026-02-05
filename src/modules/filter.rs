@@ -51,7 +51,6 @@ impl VariableDelay {
         self.buffer[self.tap_in_pos] = sample + (result * feedback);
         
         // circulate buffer
-        // issue here is that time needs to be rounded up to the nearest integer, but i'm having some issues importing that crate. 
 
         self.tap_in_pos = (self.tap_in_pos + 1) % self.max_time;
         
@@ -104,9 +103,17 @@ impl MultiDelay {
 
     pub fn process(&mut self, sample: f32, time_min: usize, time_max: usize, feedback_min: f32, feedback_max: f32) -> f32 {
         let mut result: f32 = 0.0;
-        let times: Vec<usize> = (0..self.num_delays).map(|x| (x / self.num_delays) * (time_max - time_min) + time_min).collect();
-        for i in (0..self.num_delays) {
-            result += self.delays[i].process(sample, times[i], feedback_min);
+        let times: Vec<usize> = (0..self.num_delays).map(|i| 
+            ( 
+                (i*time_max - i*time_min) 
+                / 
+                (self.num_delays - 1)
+            ) + time_min
+        ).collect();
+        // let times: Vec<usize> = (0..self.num_delays).map(|x| x + time_max).collect();
+        
+        for i in 0..self.num_delays {
+            result = result + self.delays[i].process(sample, times[i], feedback_min);
         }
         result / (self.num_delays as f32)
 

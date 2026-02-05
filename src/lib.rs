@@ -4,6 +4,8 @@
 use nih_plug::prelude::*;
 use nih_plug_iced::IcedState;
 use std::sync::Arc;
+use windows::core::w;
+use windows::Win32::System::Diagnostics::Debug::OutputDebugStringW;
 
 mod modules;
 mod buffer;
@@ -145,6 +147,8 @@ impl Plugin for SimpleDelay {
         _context: &mut impl InitContext<Self>,
     ) -> bool {
 
+        unsafe { OutputDebugStringW(w!("Initializing Plugin\n")); }
+
         let sample_rate = _buffer_config.sample_rate as usize;
 
         let num_output_channels = _audio_io_layout
@@ -160,6 +164,10 @@ impl Plugin for SimpleDelay {
         // The `reset()` function is always called right after this function. You can remove this
         // function if you do not need it.
 
+    
+        
+        
+
         true
     }
 
@@ -173,7 +181,7 @@ impl Plugin for SimpleDelay {
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>,) -> ProcessStatus {
-        
+
         for channel_samples in buffer.iter_samples() {
             for (sample, dsp) in channel_samples.into_iter().zip(&mut self.dsp_channels) {
                 // *sample = *sample * 0.5;
@@ -182,15 +190,8 @@ impl Plugin for SimpleDelay {
                     *sample, 
                     self.params.delay_min.smoothed.next() as usize, 
                     self.params.delay_max.smoothed.next() as usize, 
-                    0.5, 
+                    self.params.feedback.smoothed.next(), 
                     0.0)
-            }
-
-
-            if self.params.editor_state.is_open() {
-                // let mut debug_text = String::new();
-                
-                self.debug_text = self.params.delay_max.to_string();
             }
         }
 
