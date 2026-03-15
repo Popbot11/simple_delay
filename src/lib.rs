@@ -11,7 +11,7 @@ mod modules;
 mod buffer;
 mod editor;
 
-use crate::modules::filter;
+use crate::modules::_filter;
 
 // const MAX_BLOCK_SIZE: usize = 64;
 // const DELAY_TIME_TEMP: usize = 10000;
@@ -19,7 +19,7 @@ use crate::modules::filter;
 
 struct SimpleDelay {
     params: Arc<SimpleDelayParams>,
-    dsp_channels: Vec<modules::filter::MultiDelay>,
+    dsp_channels: Vec<modules::_filter::MultiDelay>,
     debug_text: String
 }
 
@@ -156,7 +156,7 @@ impl Plugin for SimpleDelay {
                 .expect("plugin does not have a main output")
                 .get() as usize;
 
-        self.dsp_channels.resize(num_output_channels, filter::MultiDelay::default());
+        self.dsp_channels.resize(num_output_channels, _filter::MultiDelay::default());
         for channel in &mut self.dsp_channels {
             channel.initialize(sample_rate, sample_rate, 10);
         }
@@ -210,7 +210,7 @@ impl ClapPlugin for SimpleDelay {
 }
 
 impl Vst3Plugin for SimpleDelay {
-    const VST3_CLASS_ID: [u8; 16] = *b"PB_10_MultiDelay";
+    const VST3_CLASS_ID: [u8; 16] = *b"PB_Test_Modular_";
 
     // And also don't forget to change these categories
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
